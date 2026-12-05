@@ -2947,7 +2947,7 @@ input,select,textarea,button{max-width:100%}
 <div class="panel">
 <div class="panel-head"><h2 class="help-title" data-tip="O lançamento entra aqui automaticamente após o vencimento enquanto estiver sem baixa. Destaque: até 7 dias, 8–30 dias e mais de 30 dias." tabindex="0">Atrasados</h2><div class="filters"><select id="overdueYear" title="Ano do vencimento"><option value="">Todos os anos</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option></select><select id="overdueMonth" title="Mês do vencimento"><option value="">Todos os meses</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select><input id="overdueSearch" placeholder="Buscar descrição ou favorecido"/><select id="overdueType"><option value="">Receitas e despesas</option><option value="DESPESA">Despesas</option><option value="RECEITA">Receitas</option></select></div></div>
 <div class="panel-body">
-<div style="overflow:auto"><table><thead><tr><th>Vencimento</th><th>Atraso</th><th>Descrição</th><th>Centro de custo</th><th>Favorecido</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody id="overdueBody"></tbody></table></div>
+<div class="entry-bulkbar no-print"><span class="bulk-count" id="overdueBulkCount">0 selecionados</span><button class="btn" id="overdueDueBtn" disabled>Alterar vencimento</button><button class="btn" id="overduePayBtn" disabled>Alterar pagamento</button><button class="btn primary" id="overdueBatchBtn" disabled>Pagamento em lote</button><button class="btn" id="overdueClearBtn" disabled>Limpar seleção</button></div><div style="overflow:auto"><table><thead><tr><th class="entry-select-col"><input id="overdueSelectAll" type="checkbox" aria-label="Selecionar atrasados visíveis"/></th><th>Vencimento</th><th>Atraso</th><th>Descrição</th><th>Centro de custo</th><th>Favorecido</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody id="overdueBody"></tbody></table></div>
 </div>
 </div>
 </section>
@@ -3093,7 +3093,7 @@ input,select,textarea,button{max-width:100%}
   let embedded={entries:[],subscriptions:[],controlData:[],uiState:{},auth:null,bankState:null,notifications:null};
   try{embedded=JSON.parse(document.getElementById('embeddedData')?.textContent||'{}')||embedded}catch{}
   const now=new Date(); let selectedYear=now.getFullYear(); let payingId=null; let editingStreamId=null; let editingEntryId=null; let editingDataId=null;
-  const bulkSelectedEntries=new Set(); let bulkVisibleEntryIds=[];
+  const bulkSelectedEntries=new Set(); let bulkVisibleEntryIds=[]; const overdueSelected=new Set(); let overdueVisible=[]; let bulkOrigin="entries";
   const ICON_EDIT='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   const ICON_DELETE='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
   const ICON_CHECK='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -3606,8 +3606,25 @@ function captureUIState(){
     $('#overdueIncome').textContent=money(incV);$('#overdueIncomeSub').textContent=`${inc.length} lançamento${inc.length===1?'':'s'}`;
     $('#overdueBalance').textContent=money(incV-expV);$('#overdueOldest').textContent=oldest?`${daysOverdue(oldest)} dias`:'—';$('#overdueOldestSub').textContent=oldest?`${br(oldest.data_vencimento)} · ${esc(oldest.descricao)}`:'sem atrasos';
     $('#overdueTabCount').textContent=overdueAll.length?`(${overdueAll.length})`:'';
-    $('#overdueBody').innerHTML=d.length?d.map(e=>{const days=daysOverdue(e), lvl=overdueLevel(days);return `<tr class="overdue-row ${lvl}"><td>${br(e.data_vencimento)}</td><td><span class="days-late ${lvl}">${days} dia${days===1?'':'s'}</span></td><td>${esc(e.descricao)}</td><td>${esc(e.centro_custo)}</td><td>${esc(e.favorecido)}</td><td><span class="badge">${e.tipo}</span></td><td class="num">${money(e.valor)}</td><td><button class="mini pay" data-overdue-pay="${e.id}">Dar baixa</button></td></tr>`}).join(''):'<tr><td colspan="8" class="empty">Nenhum lançamento atrasado.</td></tr>';
+    $('#overdueBody').innerHTML=d.length?d.map(e=>{const days=daysOverdue(e), lvl=overdueLevel(days);return `<tr class="overdue-row ${lvl}"><td class="entry-select-col"><input type="checkbox" data-overdue-select="${esc(String(e.id))}" aria-label="Selecionar lançamento" ${overdueSelected.has(String(e.id))?"checked":""}/></td><td>${br(e.data_vencimento)}</td><td><span class="days-late ${lvl}">${days} dia${days===1?'':'s'}</span></td><td>${esc(e.descricao)}</td><td>${esc(e.centro_custo)}</td><td>${esc(e.favorecido)}</td><td><span class="badge">${e.tipo}</span></td><td class="num">${money(e.valor)}</td><td><div class="row-actions"><button class="mini" data-overdue-edit="${e.id}" title="Editar" aria-label="Editar">${ICON_EDIT}</button><button class="mini pay" data-overdue-pay="${e.id}" title="Dar baixa" aria-label="Dar baixa">${ICON_CHECK}</button></div></td></tr>`}).join(''):'<tr><td colspan="9" class="empty">Nenhum lançamento atrasado.</td></tr>';
     $$('[data-overdue-pay]').forEach(b=>b.onclick=()=>openPay(b.dataset.overduePay));
+    $$('[data-overdue-edit]').forEach(b=>b.onclick=()=>openEntryEdit(b.dataset.overdueEdit));
+    overdueVisible=d.map(e=>String(e.id));
+    for(const id of overdueSelected)if(!overdueVisible.includes(id))overdueSelected.delete(id);
+    document.querySelectorAll('[data-overdue-select]').forEach(b=>b.onchange=()=>{b.checked?overdueSelected.add(b.dataset.overdueSelect):overdueSelected.delete(b.dataset.overdueSelect);updateOverdueBulk()});
+    $('#overdueSelectAll').onchange=()=>{overdueSelected.clear();if($('#overdueSelectAll').checked)overdueVisible.forEach(id=>overdueSelected.add(id));renderOverdue()};
+    $('#overdueClearBtn').onclick=()=>{overdueSelected.clear();renderOverdue()};
+    $('#overdueDueBtn').onclick=()=>{bulkOrigin='overdue';openBulkDue()};
+    $('#overduePayBtn').onclick=()=>{bulkOrigin='overdue';openBulkPay()};
+    $('#overdueBatchBtn').onclick=()=>{bulkOrigin='overdue';openBatchSettle()};
+    updateOverdueBulk();
+  }
+  function updateOverdueBulk(){
+    const n=overdueSelected.size;
+    $('#overdueBulkCount').textContent=n+' selecionado'+(n===1?'':'s');
+    ['overdueDueBtn','overduePayBtn','overdueBatchBtn','overdueClearBtn'].forEach(id=>document.getElementById(id).disabled=!n);
+    $('#overdueSelectAll').checked=!!overdueVisible.length&&n===overdueVisible.length;
+    $('#overdueSelectAll').indeterminate=n>0&&n<overdueVisible.length;
   }
 
   function fillEntryFilterOptions(){const data=entries; const cost=$('#efCost'), fav=$('#efFav'); const keepCost=cost?.value||'', keepFav=fav?.value||''; const costs=[...new Set(data.map(e=>e.centro_custo).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')); const favs=[...new Set(data.map(e=>e.favorecido).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')); if(cost){cost.innerHTML='<option value="">Todos</option>'+costs.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join(''); if(costs.includes(keepCost))cost.value=keepCost} if(fav){fav.innerHTML='<option value="">Todos</option>'+favs.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join(''); if(favs.includes(keepFav))fav.value=keepFav}}
@@ -3659,7 +3676,7 @@ function captureUIState(){
   function deleteEntry(id){const e=entries.find(x=>x.id===id);if(!e)return;if(!confirm(`Excluir este lançamento?\n\n${e.descricao} · ${money(e.valor)} · ${br(e.data_vencimento)}`))return;entries=entries.filter(x=>x.id!==id);save();render()}
 
 
-  function selectedBulkEntries(){return entries.filter(e=>bulkSelectedEntries.has(String(e.id)))}
+  function selectedBulkEntries(){const selection=bulkOrigin==='overdue'?overdueSelected:bulkSelectedEntries;return entries.filter(e=>selection.has(String(e.id)))}
   function moveDateToMonth(iso,ym){if(!iso||!/^\d{4}-\d{2}$/.test(ym))return iso;const day=Number(iso.slice(8,10));const [y,m]=ym.split('-').map(Number);const last=new Date(Date.UTC(y,m,0)).getUTCDate();return `${ym}-${String(Math.min(day,last)).padStart(2,'0')}`}
   function openBulkDue(){
     const rows=selectedBulkEntries();if(!rows.length)return;
@@ -3678,7 +3695,7 @@ function captureUIState(){
       const ym=$('#bulkDueMonth').value;if(!ym){alert('Informe o mês de destino.');return}
       rows.forEach(e=>e.data_vencimento=moveDateToMonth(e.data_vencimento,ym));
     }
-    save();bulkSelectedEntries.clear();$('#bulkDueModal').classList.remove('open');render();
+    save();(bulkOrigin==='overdue'?overdueSelected:bulkSelectedEntries).clear();$('#bulkDueModal').classList.remove('open');render();
   }
   function openBulkPay(){
     const rows=selectedBulkEntries();if(!rows.length)return;
@@ -3699,7 +3716,7 @@ function captureUIState(){
     }else{
       rows.forEach(e=>e.data_pagamento='');
     }
-    save();bulkSelectedEntries.clear();$('#bulkPayModal').classList.remove('open');render();
+    save();(bulkOrigin==='overdue'?overdueSelected:bulkSelectedEntries).clear();$('#bulkPayModal').classList.remove('open');render();
   }
 
   /* Pagamento parcial: mantém a obrigação íntegra em duas parcelas rastreáveis. */
@@ -3744,7 +3761,7 @@ function captureUIState(){
     const total=changes.reduce((a,x)=>a+x.amount,0);
     if(!confirm('Confirmar baixa de '+changes.length+' despesas em '+br(date)+'?\\nTotal: '+money(total)+'\\nDiferenças permanecerão em aberto.'))return;
     changes.forEach(({e,amount})=>{e.valor=amount;e.data_pagamento=date});
-    entries.push(...remainder);save();bulkSelectedEntries.clear();batchSettleIds=[];$('#batchSettleModal').classList.remove('open');render();
+    entries.push(...remainder);save();(bulkOrigin==='overdue'?overdueSelected:bulkSelectedEntries).clear();batchSettleIds=[];$('#batchSettleModal').classList.remove('open');render();
   }
   function dailyDate(e,mode){if(mode==='actual')return e.data_pagamento;if(mode==='consolidated')return e.data_pagamento||e.data_vencimento;return e.data_vencimento}
   function dailyModeLabel(mode){return mode==='actual'?'Realizado':mode==='consolidated'?'Consolidado':'Previsto'}
@@ -3824,7 +3841,7 @@ function captureUIState(){
     }
     s.paid=[]; return s.paid;
   }
-  function renderStreaming(){const active=subscriptions.filter(s=>s.active!==false),monthly=active.filter(s=>s.cycle==='mensal').reduce((a,s)=>a+s.value,0),annual=monthly*12+active.filter(s=>s.cycle==='anual').reduce((a,s)=>a+s.value,0),paid=active.reduce((a,s)=>a+streamPaidMonths(s).length,0);$('#streamMonthly').textContent=money(monthly);$('#streamAnnual').textContent=money(annual);$('#streamCount').textContent=active.length;$('#streamPaid').textContent=paid;const labs=['J','F','M','A','M','J','J','A','S','O','N','D'];$('#streamBody').innerHTML=subscriptions.length?subscriptions.map(s=>{const p=streamPaidMonths(s),login=String(s.login||''),isLink=/^https?:\/\//i.test(login),loginHtml=isLink?`<a class="stream-login-link" href="${esc(login)}" target="_blank" rel="noopener">${esc(login)}</a>`:esc(login||'—');return `<tr class="${s.active===false?'stream-inactive':''}"><td>${esc(s.name)}</td><td class="stream-login">${loginHtml}</td><td class="stream-password">${esc(s.password||'—')}</td><td>${esc(s.payment)}</td><td>${s.cycle}</td><td class="num">${money(s.value)}</td><td>${s.due||'—'}</td><td><div class="months">${labs.map((l,i)=>`<button class="m ${p.includes(i+1)?'on':''}" data-sm="${s.id}" data-month="${i+1}">${l}</button>`).join('')}</div></td><td><div class="stream-actions"><button class="mini stream-icon-btn" type="button" data-sedit="${s.id}" title="Editar assinatura" aria-label="Editar assinatura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4L16.5 3.5Z"/></svg></button><button class="mini stream-icon-btn stream-icon-danger" type="button" data-sdel="${s.id}" title="Excluir assinatura" aria-label="Excluir assinatura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v7m4-7v7"/></svg></button></div></td></tr>`}).join(''):'<tr><td colspan="9" class="empty">Nenhuma assinatura cadastrada.</td></tr>';$$('[data-sm]').forEach(b=>b.onclick=()=>toggleMonth(b.dataset.sm,Number(b.dataset.month)));$$('[data-sedit]').forEach(b=>b.onclick=()=>openStreamEdit(b.dataset.sedit));$$('[data-sdel]').forEach(b=>b.onclick=()=>{if(confirm('Excluir esta assinatura?')){subscriptions=subscriptions.filter(s=>s.id!==b.dataset.sdel);save();renderStreaming()}});save()}
+  function renderStreaming(){const active=subscriptions.filter(s=>s.active!==false),monthly=active.filter(s=>s.cycle==='mensal').reduce((a,s)=>a+s.value,0),annual=monthly*12+active.filter(s=>s.cycle==='anual').reduce((a,s)=>a+s.value,0),paid=active.reduce((a,s)=>a+streamPaidMonths(s).length,0);$('#streamMonthly').textContent=money(monthly);$('#streamAnnual').textContent=money(annual);$('#streamCount').textContent=active.length;$('#streamPaid').textContent=paid;const labs=['J','F','M','A','M','J','J','A','S','O','N','D'];$('#streamBody').innerHTML=subscriptions.length?subscriptions.slice().sort((a,b)=>((Number(a.due)>=1&&Number(a.due)<=31)?Number(a.due):32)-((Number(b.due)>=1&&Number(b.due)<=31)?Number(b.due):32)||String(a.name||'').localeCompare(String(b.name||''),'pt-BR')).map(s=>{const p=streamPaidMonths(s),login=String(s.login||''),isLink=/^https?:\/\//i.test(login),loginHtml=isLink?`<a class="stream-login-link" href="${esc(login)}" target="_blank" rel="noopener">${esc(login)}</a>`:esc(login||'—');return `<tr class="${s.active===false?'stream-inactive':''}"><td>${esc(s.name)}</td><td class="stream-login">${loginHtml}</td><td class="stream-password">${esc(s.password||'—')}</td><td>${esc(s.payment)}</td><td>${s.cycle}</td><td class="num">${money(s.value)}</td><td>${s.due||'—'}</td><td><div class="months">${labs.map((l,i)=>`<button class="m ${p.includes(i+1)?'on':''}" data-sm="${s.id}" data-month="${i+1}">${l}</button>`).join('')}</div></td><td><div class="stream-actions"><button class="mini stream-icon-btn" type="button" data-sedit="${s.id}" title="Editar assinatura" aria-label="Editar assinatura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4L16.5 3.5Z"/></svg></button><button class="mini stream-icon-btn stream-icon-danger" type="button" data-sdel="${s.id}" title="Excluir assinatura" aria-label="Excluir assinatura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v7m4-7v7"/></svg></button></div></td></tr>`}).join(''):'<tr><td colspan="9" class="empty">Nenhuma assinatura cadastrada.</td></tr>';$$('[data-sm]').forEach(b=>b.onclick=()=>toggleMonth(b.dataset.sm,Number(b.dataset.month)));$$('[data-sedit]').forEach(b=>b.onclick=()=>openStreamEdit(b.dataset.sedit));$$('[data-sdel]').forEach(b=>b.onclick=()=>{if(confirm('Excluir esta assinatura?')){subscriptions=subscriptions.filter(s=>s.id!==b.dataset.sdel);save();renderStreaming()}});save()}
   function openStreamEdit(id){const s=subscriptions.find(x=>x.id===id);if(!s)return;editingStreamId=id;$('#seName').value=s.name||'';$('#seLogin').value=s.login||'';$('#sePassword').value=s.password||'';$('#sePayment').value=s.payment||'';$('#seCycle').value=s.cycle||'mensal';$('#seValue').value=s.value??'';$('#seDue').value=s.due||'';$('#streamEditModal').classList.add('open')}
   function closeStreamEdit(){editingStreamId=null;$('#streamEditModal').classList.remove('open')}
 
@@ -4455,8 +4472,8 @@ function captureUIState(){
   ['efDueMonth','efDue','efDesc','efCost','efFav','efType','efMin','efMax','efStatus','efPayMonth','efPay'].forEach(id=>{const el=$('#'+id);if(el){el.addEventListener(el.tagName==='SELECT'?'change':'input',renderEntries)}}); ['entryRangeMode','entryYearFrom','entryYearTo'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('change',()=>{if(id==='entryYearFrom'&&$('#entryRangeMode').value==='single')$('#entryYearTo').value=el.value;renderEntries()})}); $('#clearEntryFilters').onclick=()=>{['efDueMonth','efDue','efDesc','efCost','efFav','efType','efMin','efMax','efStatus','efPayMonth','efPay'].forEach(id=>{const el=$('#'+id);if(el)el.value=''});renderEntries();renderSidebarPanel()};
   $('#entrySelectAll').onchange=()=>{const checked=$('#entrySelectAll').checked;bulkVisibleEntryIds.forEach(id=>checked?bulkSelectedEntries.add(id):bulkSelectedEntries.delete(id));renderEntries()};
   $('#bulkClearSelection').onclick=()=>{bulkSelectedEntries.clear();renderEntries()};
-  $('#bulkDueBtn').onclick=openBulkDue; $('#bulkPayBtn').onclick=openBulkPay;
-  $('#batchSettleBtn').onclick=openBatchSettle;$('#cancelBatchSettle').onclick=()=>$('#batchSettleModal').classList.remove('open');$('#confirmBatchSettle').onclick=confirmBatchSettle;
+  $('#bulkDueBtn').onclick=()=>{bulkOrigin='entries';openBulkDue()}; $('#bulkPayBtn').onclick=()=>{bulkOrigin='entries';openBulkPay()};
+  $('#batchSettleBtn').onclick=()=>{bulkOrigin='entries';openBatchSettle()};$('#cancelBatchSettle').onclick=()=>$('#batchSettleModal').classList.remove('open');$('#confirmBatchSettle').onclick=confirmBatchSettle;
   $('#cancelBulkDue').onclick=()=>$('#bulkDueModal').classList.remove('open'); $('#applyBulkDue').onclick=applyBulkDue;
   $('#cancelBulkPay').onclick=()=>$('#bulkPayModal').classList.remove('open'); $('#applyBulkPay').onclick=applyBulkPay;
   $('#dailyYear').onchange=renderDaily;$('#dailyMode').onchange=renderDaily;$('#dailyMonth').onchange=renderDaily;$('#overviewYear').onchange=()=>{
